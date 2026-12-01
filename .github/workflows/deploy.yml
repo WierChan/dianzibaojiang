@@ -10,7 +10,7 @@ on:
 permissions:
   contents: read
 
-# Do not interrupt a deployment while its container is being replaced.
+# Do not interrupt a deployment while website files are being replaced.
 concurrency:
   group: docker-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: false
@@ -26,6 +26,9 @@ jobs:
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
+
+      - name: Test static file publishing and rollback
+        run: bash deploy/test-deploy.sh
 
       - name: Set up ARM emulation
         if: vars.DOCKER_PLATFORM == 'linux/arm64'
@@ -50,7 +53,7 @@ jobs:
         run: bash deploy/smoke-test.sh
 
       # PRs (including forks) build/test only and never receive SSH credentials.
-      - name: Transfer image and deploy over SSH
+      - name: Publish static files over SSH
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         env:
           DEPLOY_PATH: ${{ secrets.DEPLOY_PATH }}
@@ -61,3 +64,21 @@ jobs:
           SSH_KNOWN_HOSTS: ${{ vars.SSH_KNOWN_HOSTS }}
           RELEASE_ID: ${{ github.run_id }}-${{ github.run_attempt }}
         run: bash deploy/upload.sh
+
+      - name: Verify published website
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        env:
+          RELEASE_ID: ${{ github.run_id }}-${{ github.run_attempt }}
+        run: |
+          url="https://www.dianzibaojiang.com/deployment-version.txt?release=$RELEASE_ID"
+          for attempt in {1..6}; do
+            deployed=$(curl --fail --silent --show-error --max-time 15 -H 'Cache-Control: no-cache' "$url") || deployed=''
+            if [[ "$deployed" == "$APP_IMAGE" ]]; then
+              curl --fail --silent --show-error --max-time 15 https://www.dianzibaojiang.com/ --output /dev/null
+              echo 'Verified the public domain serves this deployment.'
+              exit 0
+            fi
+            sleep 5
+          done
+          echo 'Files were published, but the public domain does not serve this release. Check the website root or CDN cache.' >&2
+          exit 1

@@ -15,9 +15,9 @@ npm run dev
 
 ## Docker 自动部署
 
-已配置 GitHub Actions：向 `main` 推送代码后，自动执行 ESLint、生产构建、Docker 容器检查，再通过 SSH 更新服务器；PR 只执行检查。部署只需要 `DEPLOY_PATH`、`SSH_HOST`、`SSH_PRIVATE_KEY`、`SSH_USER` 四个 Repository Secrets，无需镜像仓库账号。
+已配置 GitHub Actions：向 `main` 推送代码后，在 Docker 中执行 ESLint、生产构建和容器检查，再通过 SSH 将静态文件发布到 `DEPLOY_PATH`；PR 只执行检查。部署只需要 `DEPLOY_PATH`、`SSH_HOST`、`SSH_PRIVATE_KEY`、`SSH_USER` 四个 Repository Secrets，无需镜像仓库账号。
 
-域名使用 `www.dianzibaojiang.com`，容器默认绑定 `127.0.0.1:8080`，由服务器 Nginx 反向代理。首次使用需安装 Docker Compose 并配置域名代理，详见 [部署说明](docs/deployment.md)。
+域名使用 `www.dianzibaojiang.com`，由服务器已有的 80 端口网站服务读取部署目录，不创建服务器容器、不调整端口。详见 [部署说明](docs/deployment.md)。
 
 ## 预设
 

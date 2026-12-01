@@ -8,7 +8,10 @@ for name in DEPLOY_PATH SSH_HOST SSH_PRIVATE_KEY SSH_USER APP_IMAGE RELEASE_ID; 
   fi
 done
 SSH_PORT=${SSH_PORT:-22}
-[[ $SSH_PORT =~ ^[0-9]{1,5}$ ]] && (( 10#$SSH_PORT > 0 && 10#$SSH_PORT <= 65535 ))
+if [[ ! $SSH_PORT =~ ^[0-9]{1,5}$ ]] || (( 10#$SSH_PORT < 1 || 10#$SSH_PORT > 65535 )); then
+  echo 'SSH_PORT must be between 1 and 65535.' >&2
+  exit 1
+fi
 [[ $SSH_HOST =~ ^[a-zA-Z0-9][a-zA-Z0-9.:-]*$ ]]
 [[ $SSH_USER =~ ^[a-zA-Z0-9_][a-zA-Z0-9_-]*$ ]]
 [[ $RELEASE_ID =~ ^[0-9]+-[0-9]+$ ]]
@@ -20,7 +23,14 @@ fi
 
 umask 077
 work_dir=$(mktemp -d)
-trap 'rm -rf -- "$work_dir"' EXIT
+export_container=''
+cleanup() {
+  if [[ -n $export_container ]]; then
+    docker container rm "$export_container" > /dev/null || true
+  fi
+  rm -rf -- "$work_dir"
+}
+trap cleanup EXIT
 printf '%s\n' "$SSH_PRIVATE_KEY" | tr -d '\r' > "$work_dir/key"
 unset SSH_PRIVATE_KEY
 # Fail immediately for an invalid or passphrase-protected key.
@@ -42,18 +52,22 @@ ssh_options=(
 
 # Quote for the remote login shell, including paths containing spaces or quotes.
 quote() { printf "'%s'" "${1//\'/\'\\\'\'}"; }
-release_dir="${DEPLOY_PATH%/}/releases/$RELEASE_ID"
+release_dir="${DEPLOY_PATH%/}/.deploy/releases/$RELEASE_ID"
 quoted_root=$(quote "$DEPLOY_PATH")
 quoted_release=$(quote "$release_dir")
 quoted_script=$(quote "$release_dir/deploy.sh")
 
-mkdir "$work_dir/bundle"
-docker image save "$APP_IMAGE" | gzip -1 > "$work_dir/bundle/image.tar.gz"
-printf '%s\n' "$APP_IMAGE" > "$work_dir/bundle/image.txt"
-cp compose.yaml deploy/deploy.sh "$work_dir/bundle/"
+mkdir -p "$work_dir/bundle" "$work_dir/site"
+export_container=$(docker container create "$APP_IMAGE")
+docker cp "$export_container:/usr/share/nginx/html/." "$work_dir/site/"
+docker container rm "$export_container" > /dev/null
+export_container=''
+printf '%s\n' "$APP_IMAGE" > "$work_dir/site/deployment-version.txt"
+tar -C "$work_dir/site" -czf "$work_dir/bundle/site.tar.gz" .
+cp deploy/deploy.sh "$work_dir/bundle/"
 
-# The server receives a built image; it needs neither Git/Node nor registry access.
+# Publish the static export into the existing website root; do not bind any ports.
 tar -C "$work_dir/bundle" -cf - . | ssh "${ssh_options[@]}" "$SSH_HOST" \
-  "umask 077; mkdir -p -- $quoted_root/releases && mkdir -- $quoted_release && tar -xf - -C $quoted_release"
+  "umask 022; mkdir -p -- $quoted_root/.deploy/releases && chmod 700 -- $quoted_root/.deploy && mkdir -- $quoted_release && tar -xf - -C $quoted_release"
 ssh "${ssh_options[@]}" "$SSH_HOST" \
   "bash $quoted_script $quoted_root '$RELEASE_ID'"

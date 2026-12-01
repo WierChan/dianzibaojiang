@@ -11,6 +11,7 @@ COPY . .
 RUN npm run lint && npm run build
 
 FROM nginx:stable-alpine AS runner
+RUN rm -f /usr/share/nginx/html/index.html /usr/share/nginx/html/50x.html
 COPY deploy/nginx.conf /etc/nginx/conf.d/default.conf
 COPY --from=builder /app/out /usr/share/nginx/html
 
