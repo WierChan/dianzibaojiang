@@ -11,8 +11,8 @@
  */
 
 import { gaussianBlur } from "./blur";
-import { compressJPEG } from "./compress";
 import { cloneCanvas, ctx2d } from "./core";
+import { jpegRoundTrip } from "./jpeg";
 import { clamp, type RNG } from "./random";
 
 const clip8 = (x: number): number => (x < 0 ? 0 : x > 255 ? 255 : x);
@@ -191,6 +191,6 @@ export async function simulateScreenPhoto(
   c = glare(c, 0.3 + 0.8 * t, rng);
   c = radialAberration(c, rng.range(0.8, 3.0) * s * (0.4 + t));
   c = sensorNoise(c, (1.2 + 5 * t) * (0.4 + 0.6 * s), rng.int(1, 0x7fffffff));
-  c = await compressJPEG(c, clamp(rng.range(0.72, 0.9) - 0.42 * t, 0.26, 0.9));
-  return c;
+  // The phone camera's own JPEG (our codec, so every browser gets the same result).
+  return jpegRoundTrip(c, { quality: 100 * clamp(rng.range(0.72, 0.9) - 0.42 * t, 0.26, 0.9) });
 }

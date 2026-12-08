@@ -40,18 +40,3 @@ export const lerp = (a: number, b: number, t: number): number => a + (b - a) * t
 
 export const clamp = (v: number, min: number, max: number): number =>
   v < min ? min : v > max ? max : v;
-
-/**
- * Intensity-interpolated randomized parameter.
- * The value is drawn uniformly from a window that slides from `atZero`
- * (intensity 0) to `atFull` (intensity 1) — every effect gets both
- * smooth intensity scaling and per-generation jitter from this.
- */
-export function param(
-  rng: RNG,
-  t: number,
-  atZero: readonly [number, number],
-  atFull: readonly [number, number],
-): number {
-  return rng.range(lerp(atZero[0], atFull[0], t), lerp(atZero[1], atFull[1], t));
-}
