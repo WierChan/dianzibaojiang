@@ -15,7 +15,7 @@ const geistMono = Geist_Mono({
 
 const SITE_URL = "https://www.dianzibaojiang.com";
 const DESC =
-  "电子包浆生成器:纯浏览器端确定性图像处理,用反复 JPEG 压缩、缩放损失、加噪、截图、屏摄等算法,把任何图片做旧成在互联网上流传了十五年的「包浆」样子。免费、无需上传,图片不离开你的设备。";
+  "电子包浆生成器:纯浏览器端确定性图像处理,复现 2016 年前安卓手机让图片越传越绿的 JPEG bug,加上反复转存、截图、屏摄,把任何图片做旧成在互联网上流传了十五年的「包浆」样子。免费、无需上传,图片不离开你的设备。";
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),

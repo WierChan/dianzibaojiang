@@ -9,7 +9,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { estimateAge } from "@/lib/age";
+import { estimateYears } from "@/lib/age";
 import { canvasToBlob } from "@/lib/effects/core";
 import { runPipeline, type PresetId } from "@/lib/effects/pipelines";
 import { createRng } from "@/lib/effects/random";
@@ -50,12 +50,12 @@ export function DownloadButton({
     if (!source || !seed) return;
     setBusy(true);
     try {
-      const canvas = await runPipeline(source, { preset, intensity, seed, watermark, resize });
+      const { canvas } = await runPipeline(source, { preset, intensity, seed, watermark, resize });
       let blob = await canvasToBlob(canvas, MIME[format], format === "png" ? undefined : 0.92);
       // Stamp fake camera EXIF: capture date set back by the same "years online"
       // the AgeCard shows, with a period-correct camera. JPEG carries EXIF natively.
       if (format === "jpeg") {
-        const years = estimateAge(preset, intensity, createRng(`${seed}::age`)).years;
+        const years = estimateYears(preset, intensity, createRng(`${seed}::age`));
         const rng = createRng(`${seed}::exif`);
         const d = new Date();
         d.setFullYear(d.getFullYear() - Math.round(years));

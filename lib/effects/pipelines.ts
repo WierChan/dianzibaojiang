@@ -101,8 +101,26 @@ const CHAIN_SIZE: Record<PresetId, readonly [number, number]> = {
   survivor: [1080, 420],
 };
 
+/** What actually happened to the image along the chain: counted, not estimated. */
+export interface ChainCounts {
+  /** Reposts: someone saved it and posted it again. */
+  uploads: number;
+  screenshots: number;
+  /** Photographed off a screen with a phone. */
+  screenPhotos: number;
+  /** Every JPEG save it went through: one per upload, one per screen photo. */
+  compressions: number;
+}
+
+export interface PipelineResult {
+  canvas: HTMLCanvasElement;
+  counts: ChainCounts;
+}
+
 interface Step {
   label: string;
+  /** Marks the steps the age card counts. */
+  kind?: "upload" | "screenshot" | "screenphoto";
   run: (c: HTMLCanvasElement) => Promise<HTMLCanvasElement> | HTMLCanvasElement;
 }
 
@@ -114,7 +132,7 @@ const sizeFactor = (long: number) => clamp(long / 1300, 0.35, 6);
 export async function runPipeline(
   source: HTMLCanvasElement,
   opts: PipelineOptions,
-): Promise<HTMLCanvasElement> {
+): Promise<PipelineResult> {
   const base = opts.maxDim ? capCanvas(source, opts.maxDim) : source;
   // Size to restore when resize is off: the real source for downloads.
   const origLong = Math.max(base.width, base.height);
@@ -150,7 +168,14 @@ export async function runPipeline(
     await yieldToUI();
   }
   opts.onProgress?.(steps.length, steps.length, "完成");
-  return canvas;
+  return { canvas, counts: countSteps(steps) };
+}
+
+function countSteps(steps: Step[]): ChainCounts {
+  const n = (kind: Step["kind"]) => steps.filter((s) => s.kind === kind).length;
+  const uploads = n("upload");
+  const screenPhotos = n("screenphoto");
+  return { uploads, screenshots: n("screenshot"), screenPhotos, compressions: uploads + screenPhotos };
 }
 
 /* ------------------------------------------------------------ the chain */
@@ -243,6 +268,7 @@ function hop(rng: RNG, p: Platform, chain: Chain, label = `第 ${++chain.n} 次�
   const offsetY = rng.int(0, 15);
   return {
     label,
+    kind: "upload",
     run: (c) => {
       let x = c;
       const long = Math.max(x.width, x.height);
@@ -292,6 +318,7 @@ function screenshotRound(
   return [
     {
       label,
+      kind: "screenshot",
       run: (c) => {
         const res = simulateScreenshot(c, { screenWidth, dark, rng });
         barH = res.barHeight;
@@ -449,7 +476,7 @@ const screenphoto: Builder = (ctx) => {
   return [
     // Already a little worn before someone pointed a phone at it.
     ...hops(rng, web, Math.round(lerp(1, 8, t)), chain),
-    { label: "手机拍屏", run: (c) => simulateScreenPhoto(c, { rng, t, s }) },
+    { label: "手机拍屏", kind: "screenphoto", run: (c) => simulateScreenPhoto(c, { rng, t, s }) },
     { label: "平台再压尺寸", run: (c) => capLongEdge(c, long, "medium") },
     ...hops(rng, web, Math.round(lerp(1, 10, t)), chain),
   ];
@@ -479,7 +506,7 @@ const survivor: Builder = (ctx) => {
   }
   if (t > 0.35 && rng.chance(0.5)) {
     steps.push(
-      { label: "被拍了屏", run: (c) => simulateScreenPhoto(c, { rng, t: t * 0.45, s }) },
+      { label: "被拍了屏", kind: "screenphoto", run: (c) => simulateScreenPhoto(c, { rng, t: t * 0.45, s }) },
       { label: "平台再压尺寸", run: (c) => capLongEdge(c, long, "medium") },
     );
   }

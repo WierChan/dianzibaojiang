@@ -6,7 +6,7 @@ import { Controls } from "@/components/Controls";
 import { DownloadButton } from "@/components/DownloadButton";
 import { Preview } from "@/components/Preview";
 import { Uploader } from "@/components/Uploader";
-import { estimateAge, type AgeStats } from "@/lib/age";
+import { estimateYears, type AgeStats } from "@/lib/age";
 import { runPipeline, type PresetId } from "@/lib/effects/pipelines";
 import { createRng } from "@/lib/effects/random";
 import { randomSeedString } from "@/lib/effects/seed";
@@ -59,7 +59,7 @@ export default function Home() {
       lastRun.current = { preset, intensity, seed, watermark, resize };
       setBusy(true);
       try {
-        const canvas = await runPipeline(image.canvas, {
+        const { canvas, counts } = await runPipeline(image.canvas, {
           preset,
           intensity,
           seed,
@@ -74,7 +74,7 @@ export default function Home() {
         setResult({
           canvas,
           seed,
-          stats: estimateAge(preset, intensity, createRng(`${seed}::age`)),
+          stats: { ...counts, years: estimateYears(preset, intensity, createRng(`${seed}::age`)) },
         });
       } finally {
         if (id === runId.current) {
